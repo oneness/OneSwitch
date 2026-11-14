@@ -60,6 +60,31 @@ test('apps that do not match are excluded', () => {
   assert.deepEqual(r, ['a1']);
 });
 
+// The no-match fallback: an empty list gives Enter nothing to do, so the one row
+// left is a web search for the query that found nothing.
+test('a query that matches nothing becomes a single web-search row', () => {
+  const r = composeResults(wins, apps, 'gnome shell docs');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].kind, 'web');
+  assert.equal(r[0].query, 'gnome shell docs');
+  assert.equal(r[0].title, 'Search Google for “gnome shell docs”');
+});
+
+test('the web-search row carries the query trimmed', () => {
+  const r = composeResults(wins, apps, '  gnome shell docs  ');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].query, 'gnome shell docs');
+});
+
+test('a query that matches keeps the web-search row out of the list', () => {
+  assert.deepEqual(composeResults(wins, apps, 'code').map(i => i.kind), ['window', 'app']);
+});
+
+test('an empty or whitespace-only query is never a web search', () => {
+  assert.deepEqual(composeResults([], [], ''), []);
+  assert.deepEqual(composeResults([], [], '   '), []);
+});
+
 // --- browser windows vs their tabs -----------------------------------------
 // A browser window's title is the active tab's title plus a suffix, so listing
 // both makes the active tab look duplicated. The window row is replaced by its

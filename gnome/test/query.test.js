@@ -14,10 +14,10 @@ test('bare > is command mode with empty value', () => {
   assert.deepEqual(parseQuery('>'), { mode: 'command', value: '' });
 });
 
-test('leading ? is web mode, ? stripped and left-trimmed', () => {
-  assert.deepEqual(parseQuery('?  gnome shell docs'), { mode: 'web', value: 'gnome shell docs' });
+test('? is no longer a mode — it is ordinary search text', () => {
+  assert.deepEqual(parseQuery('?  gnome shell docs'), { mode: 'search', value: '?  gnome shell docs' });
 });
 
-test('bare ? is web mode with empty value', () => {
-  assert.deepEqual(parseQuery('?'), { mode: 'web', value: '' });
+test('bare ? is search mode with an empty-ish query', () => {
+  assert.deepEqual(parseQuery('?'), { mode: 'search', value: '?' });
 });

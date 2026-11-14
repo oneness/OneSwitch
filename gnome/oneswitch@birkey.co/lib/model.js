@@ -35,12 +35,24 @@ export function filterAndRank(items, query) {
   return scored.map(s => s.item);
 }
 
-// Windows always show; apps only while searching, ranked after windows.
+// Windows always show; apps only while searching, ranked after windows. A query that
+// matches nothing used to leave an empty list — nothing to press Enter on — and the
+// way out was a "?" prefix that made the web search a mode of its own. Now an empty
+// match *is* the web search: the list is one row, and Enter opens it.
 export function composeResults(windows, apps, query) {
+  const q = (query || '').trim();
   const w = filterAndRank(windows, query);
-  if (!(query || '').trim()) return w;
+  if (!q) return w;
   const a = filterAndRank(apps, query);
-  return w.concat(a);
+  const out = w.concat(a);
+  return out.length ? out : [webSearchRow(q)];
+}
+
+// The row standing in for "nothing matched". `query` is what the switcher sends to the
+// browser (switcher.js _activateIndex), so it is the row's payload, not just the text
+// of its title; the title shows it so the press is never a surprise.
+function webSearchRow(query) {
+  return { id: 'web-0', kind: 'web', title: `Search Google for “${query}”`, appName: '', query };
 }
 
 // Which browser a window belongs to. Matched on substrings because the app name

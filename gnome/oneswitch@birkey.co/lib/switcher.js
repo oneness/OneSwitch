@@ -163,11 +163,9 @@ export class SwitcherPopup {
       if (!this._pathCommands) this._pathCommands = readPathCommands();
       this._items = matchCommands(this._history, this._pathCommands, parsed.value)
         .map((e, i) => ({ id: `cmd-${i}`, kind: 'cmd', title: e.cmd, appName: '', source: e.source }));
-    } else if (parsed.mode === 'web') {
-      this._items = parsed.value
-        ? [{ id: 'web-0', kind: 'web', title: `Search Google for “${parsed.value}”`, appName: '', query: parsed.value }]
-        : [];
     } else {
+      // A typed query with zero matches comes back as a single web-search row
+      // (model.js composeResults), so Enter on "nothing found" searches the web.
       this._items = composeResults(this._all, this._apps, parsed.value);
     }
     this._selected = 0;
@@ -261,14 +259,13 @@ export class SwitcherPopup {
       if (cmd) this._runCommand(cmd);
       return;
     }
-    if (this._mode === 'web') {
-      const query = it ? it.query : '';
+    // The no-match row: open the query in the default browser. Keyed on the row's kind
+    // rather than a mode, because the row now appears *inside* search mode.
+    if (it && it.kind === 'web') {
       this.close();
-      if (query) {
-        Gio.AppInfo.launch_default_for_uri(
-          'https://www.google.com/search?q=' + encodeURIComponent(query),
-          global.create_app_launch_context(0, -1));
-      }
+      Gio.AppInfo.launch_default_for_uri(
+        'https://www.google.com/search?q=' + encodeURIComponent(it.query),
+        global.create_app_launch_context(0, -1));
       return;
     }
     this.close();
