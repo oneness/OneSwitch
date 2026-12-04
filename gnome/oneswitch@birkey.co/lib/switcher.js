@@ -32,11 +32,13 @@ export class SwitcherPopup {
     this._history = [];
     this._opening = false;
 
+    // `vertical` was removed from St.BoxLayout in Shell 51 (deprecated in 48);
+    // `orientation` is the property that exists on every version we support.
     this._box = new St.BoxLayout({
       style_class: 'oneswitch-popup',
       reactive: true,
       visible: false,
-      vertical: true,
+      orientation: Clutter.Orientation.VERTICAL,
     });
     // Add to global.stage so no layout manager can stretch or reposition it.
     global.stage.insert_child_above(this._box, null);
@@ -51,6 +53,10 @@ export class SwitcherPopup {
 
     this._entry = new St.Entry({ style_class: 'oneswitch-entry', can_focus: true });
     this._entry.clutter_text.connect('text-changed', () => { if (!this._opening) this._refilter(); });
+    // Enter is not a key event any more: Shell 51 hands Return to the input method,
+    // which calls back into the text's `activate` signal (clutter-text.c tells the IM
+    // it handles CLUTTER_INPUT_ACTION_SUBMIT), so the key handler below never sees it.
+    this._entry.clutter_text.connect('activate', () => this._activateIndex(this._selected));
     this._entry.clutter_text.connect('key-press-event', (_a, ev) => {
       const sym = ev.get_key_symbol();
       log(`[OneSwitch] key sym=${sym} box=${this._box.x},${this._box.y} ${this._box.width}x${this._box.height}`);
@@ -60,7 +66,10 @@ export class SwitcherPopup {
 
     this._scroll = new St.ScrollView({ overlay_scrollbars: true });
     this._scroll.set_height(380);
-    this._list = new St.BoxLayout({ style_class: 'oneswitch-list', vertical: true });
+    this._list = new St.BoxLayout({
+      style_class: 'oneswitch-list',
+      orientation: Clutter.Orientation.VERTICAL,
+    });
     this._scroll.add_child(this._list);
     this._box.add_child(this._scroll);
 
@@ -70,7 +79,7 @@ export class SwitcherPopup {
     this._outputScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
     this._outputScroll.set_height(380);
     this._outputScroll.visible = false;
-    const outputBox = new St.BoxLayout({ vertical: true });
+    const outputBox = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL });
     this._output = new St.Label({ style_class: 'oneswitch-output', text: '' });
     this._output.clutter_text.line_wrap = true;
     outputBox.add_child(this._output);
@@ -204,7 +213,7 @@ export class SwitcherPopup {
       } else if (it.kind === 'cmd' && it.source === 'path') {
         row.add_child(new St.Icon({ icon_name: 'application-x-executable-symbolic', icon_size: 22 }));
       }
-      const text = new St.BoxLayout({ vertical: true });
+      const text = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL });
       text.add_child(new St.Label({ style_class: 'oneswitch-row-title', text: it.title || '(untitled)' }));
       if (it.appName) text.add_child(new St.Label({ style_class: 'oneswitch-row-sub', text: it.appName }));
       row.add_child(text);
@@ -311,9 +320,6 @@ export class SwitcherPopup {
       const parsed = parseQuery(this._entry.get_text());
       if (parsed.mode === 'command' && parsed.value) this._runCommand(parsed.value);
       return Clutter.EVENT_STOP;
-    }
-    if (sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) {
-      this._activateIndex(this._selected); return Clutter.EVENT_STOP;
     }
     if (sym === Clutter.KEY_Down || (ctrl && sym === Clutter.KEY_n)) { this._move(1); return Clutter.EVENT_STOP; }
     if (sym === Clutter.KEY_Up || (ctrl && sym === Clutter.KEY_p)) { this._move(-1); return Clutter.EVENT_STOP; }

@@ -13,4 +13,5 @@ nix develop "$repo" --command glib-compile-schemas "$dest/schemas"
 
 echo "Installed to $dest"
 echo "Wayland reloads extension code on session restart: log out and back in,"
-echo "or test now in a nested shell: dbus-run-session -- gnome-shell --nested --wayland"
+echo "or check the installed copy loads in a headless shell (Ctrl-C to stop):"
+echo "  dbus-run-session -- gnome-shell --headless --virtual-monitor 1280x800"

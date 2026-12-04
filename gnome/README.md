@@ -1,6 +1,6 @@
 # OneSwitch for GNOME
 
-GNOME Shell extension (GNOME 47–50, Wayland) — a Spotlight-style window/tab switcher and launcher on a global hotkey.
+GNOME Shell extension (GNOME 47–51, Wayland) — a Spotlight-style window/tab switcher and launcher on a global hotkey.
 
 ## What it does
 
@@ -163,7 +163,7 @@ Firefox lists *Access your data for all websites* among its permissions. That is
 
 The bridge version is in `webext/manifest.json`; bumping it is what makes a browser installed from the packaged `.xpi` pick up new bridge code on the next restart. A temporary add-on only lives until Firefox exits.
 
-## Dev loop (no logout needed)
+## Dev loop
 
 ```sh
 gnome/scripts/reload    # copy extension + compile schema into ~/.local/share
@@ -177,15 +177,16 @@ nix develop    # devShell: gjs, glib-compile-schemas, gnome-shell, node, zip, es
 
 npm test       # run pure-module unit tests (Node)
 
-# launch a nested GNOME Shell (Wayland)
-dbus-run-session -- gnome-shell --nested --wayland
+# check the installed extension enables in a throwaway Shell (Ctrl-C to stop)
+dbus-run-session -- gnome-shell --headless --virtual-monitor 1280x800
 ```
 
-Inside the nested shell:
-
-```sh
-gnome-extensions enable oneswitch@birkey.co
-```
+Shell 49 and later have no nested mode — `--nested` is not an option, so `--headless` is
+what a throwaway shell looks like now. It has no window, and it reads the same dconf as
+your session, so with the extension enabled it loads the same installed copy: that proves
+it enables without errors (`[OneSwitch] switcher module loaded`, no `Error: …`), not that
+it looks right. For that, log out and back in — Wayland does not reload extension code in
+a live session.
 
 Logs: `journalctl --user -f -o cat | grep -i oneswitch` (or Alt+F2 → `lg` for Looking Glass).
 
