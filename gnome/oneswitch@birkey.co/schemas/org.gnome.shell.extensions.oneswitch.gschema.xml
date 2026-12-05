@@ -7,6 +7,17 @@
       <summary>Open/close the switcher</summary>
       <description>Global hotkey that toggles the OneSwitch popup.</description>
     </key>
+    <key name="dock-enabled" type="b">
+      <default>false</default>
+      <summary>Show a dock at the bottom edge</summary>
+      <description>Push the pointer into the bottom edge of the screen to slide the dock up; it slides back down as soon as the pointer leaves.</description>
+    </key>
+    <key name="dock-edge-height" type="u">
+      <range min="1" max="20"/>
+      <default>2</default>
+      <summary>Edge height in pixels</summary>
+      <description>How close the pointer must come to the bottom edge of the screen before the dock appears. Raise it if reaching the very bottom row is awkward.</description>
+    </key>
     <key name="hide-titlebar" type="b">
       <default>false</default>
       <summary>Hide window title bars</summary>

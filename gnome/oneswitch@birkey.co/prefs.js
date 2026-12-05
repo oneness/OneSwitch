@@ -126,6 +126,44 @@ export default class OneSwitchPrefs extends ExtensionPreferences {
     });
 
     window.add(titlePage);
+
+    // ---- Dock page ----
+    const dockPage = new Adw.PreferencesPage({ title: 'Dock' });
+    const dockGroup = new Adw.PreferencesGroup({
+      title: 'Bottom Edge Dock',
+      description: 'Push the pointer into the bottom edge of the screen to reveal the dock; it hides again when the pointer leaves.',
+    });
+    dockPage.add(dockGroup);
+
+    const dockRow = new Adw.ActionRow({ title: 'Show dock on bottom edge' });
+    const dockSwitch = new Gtk.Switch({
+      active: settings.get_boolean('dock-enabled'),
+      valign: Gtk.Align.CENTER,
+    });
+    dockRow.add_suffix(dockSwitch);
+    dockGroup.add(dockRow);
+
+    const edgeRow = new Adw.ActionRow({
+      title: 'Edge height',
+      subtitle: 'Pixels from the bottom that count as the screen edge',
+    });
+    const edgeSpin = Gtk.SpinButton.new_with_range(1, 20, 1);
+    edgeSpin.set_value(settings.get_uint('dock-edge-height'));
+    edgeSpin.set_valign(Gtk.Align.CENTER);
+    edgeSpin.sensitive = settings.get_boolean('dock-enabled');
+    edgeRow.add_suffix(edgeSpin);
+    dockGroup.add(edgeRow);
+
+    dockSwitch.connect('notify::active', () => {
+      settings.set_boolean('dock-enabled', dockSwitch.active);
+      edgeSpin.sensitive = dockSwitch.active;
+    });
+
+    edgeSpin.connect('value-changed', () => {
+      settings.set_uint('dock-edge-height', edgeSpin.get_value_as_int());
+    });
+
+    window.add(dockPage);
   }
 }
 

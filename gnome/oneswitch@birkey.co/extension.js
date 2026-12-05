@@ -8,6 +8,7 @@ import { OneSwitchIndicator } from './lib/indicator.js';
 import { Inhibitor } from './lib/inhibitor.js';
 import { TitleBarManager } from './lib/titlebar.js';
 import { PanelTitleWidget } from './lib/panel-title.js';
+import { Dock } from './lib/dock.js';
 
 export default class OneSwitchExtension extends Extension {
   enable() {
@@ -42,6 +43,20 @@ export default class OneSwitchExtension extends Extension {
         this._disableTitlebarFeature();
     });
 
+    // Dock feature
+    this._dock = null;
+
+    if (this._settings.get_boolean('dock-enabled')) {
+      this._enableDockFeature();
+    }
+
+    this._dockSettingId = this._settings.connect('changed::dock-enabled', () => {
+      if (this._settings.get_boolean('dock-enabled'))
+        this._enableDockFeature();
+      else
+        this._disableDockFeature();
+    });
+
     // Hotkey
     this._bindingRegistered = false;
     this._registerHotkey();
@@ -67,6 +82,22 @@ export default class OneSwitchExtension extends Extension {
     }
   }
 
+  _enableDockFeature() {
+    if (this._dock)
+      return;
+
+    this._dock = new Dock(this._settings);
+    this._dock.enable();
+  }
+
+  _disableDockFeature() {
+    if (!this._dock)
+      return;
+
+    this._dock.disable();
+    this._dock = null;
+  }
+
   _registerHotkey() {
     if (this._bindingRegistered) {
       Main.wm.removeKeybinding('hotkey');
@@ -86,6 +117,8 @@ export default class OneSwitchExtension extends Extension {
     if (this._hotkeyChangedId) { this._settings.disconnect(this._hotkeyChangedId); this._hotkeyChangedId = null; }
     if (this._bindingRegistered) { Main.wm.removeKeybinding('hotkey'); this._bindingRegistered = null; }
     if (this._hideSettingId) { this._settings.disconnect(this._hideSettingId); this._hideSettingId = null; }
+    if (this._dockSettingId) { this._settings.disconnect(this._dockSettingId); this._dockSettingId = null; }
+    if (this._dock) { this._dock.disable(); this._dock = null; }
     if (this._panelTitle) { this._panelTitle.destroy(); this._panelTitle = null; }
     if (this._titlebar) { this._titlebar.destroy(); this._titlebar = null; }
     if (this._inhibitor) { this._inhibitor.destroy(); this._inhibitor = null; }
