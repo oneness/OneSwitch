@@ -37,22 +37,51 @@ export function filterAndRank(items, query) {
 
 // Windows always show; apps only while searching, ranked after windows. A query that
 // matches nothing used to leave an empty list — nothing to press Enter on — and the
-// way out was a "?" prefix that made the web search a mode of its own. Now an empty
-// match *is* the web search: the list is one row, and Enter opens it.
+// way out was a "?" prefix that made the web a mode of its own. Now an empty match
+// *is* the way to the browser: the list is one row, and Enter opens it.
 export function composeResults(windows, apps, query) {
   const q = (query || '').trim();
   const w = filterAndRank(windows, query);
   if (!q) return w;
   const a = filterAndRank(apps, query);
   const out = w.concat(a);
-  return out.length ? out : [webSearchRow(q)];
+  return out.length ? out : [noMatchRow(q)];
 }
 
-// The row standing in for "nothing matched". `query` is what the switcher sends to the
-// browser (switcher.js _activateIndex), so it is the row's payload, not just the text
-// of its title; the title shows it so the press is never a surprise.
-function webSearchRow(query) {
-  return { id: 'web-0', kind: 'web', title: `Search Google for “${query}”`, appName: '', query };
+// A typed address, not a phrase to search for. `url` is what the switcher opens
+// (switcher.js _activateIndex), so it is the row's payload, not just the text of its
+// title; the title shows what you typed so the press is never a surprise. `kind` is
+// the two cases for the icon only.
+function noMatchRow(query) {
+  const address = asAddress(query);
+  if (address) {
+    return { id: 'web-0', kind: 'url', title: `Open ${query}`, appName: '', url: address };
+  }
+  return {
+    id: 'web-0',
+    kind: 'web',
+    title: `Search Google for “${query}”`,
+    appName: '',
+    url: 'https://www.google.com/search?q=' + encodeURIComponent(query),
+  };
+}
+
+// Something that looks like a domain, written the way you would say it out loud:
+// "food.com", "linkedin.com/in/kasim", "whatever.ai", "news.ycombinator.com:8080/?p=2".
+// A label, a dot, a 2+ letter TLD — that is the whole test, and it is why "localhost:3000"
+// and a bare IP stay searches while every real domain goes to the browser. Only a query
+// that matched nothing is ever asked, so a filename ending in a real country code
+// ("main.rs") reaches this only when no window carries it — and by then a search would
+// not have been the better guess either.
+const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?(?:[/?#]\S*)?$/i;
+
+export function asAddress(query) {
+  // The scheme is noise in both directions: whether you typed it or not changes
+  // nothing, and it is stripped so the one test below sees a bare host. (Something
+  // real is added back afterwards — GLib refuses to launch "github.com", because it
+  // is not an absolute URI. The browser never needs to parse the prefix.)
+  const typed = (query || '').trim().replace(/^https?:\/\//i, '');
+  return DOMAIN.test(typed) ? `https://${typed}` : null;
 }
 
 // Which browser a window belongs to. Matched on substrings because the app name

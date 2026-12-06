@@ -154,9 +154,25 @@ export default class OneSwitchPrefs extends ExtensionPreferences {
     edgeRow.add_suffix(edgeSpin);
     dockGroup.add(edgeRow);
 
+    const sizeRow = new Adw.ActionRow({
+      title: 'Icon size',
+      subtitle: 'Shell takes the largest of 16, 22, 24, 32, 48 or 64 px that fits',
+    });
+    const sizeSpin = Gtk.SpinButton.new_with_range(16, 64, 1);
+    sizeSpin.set_value(settings.get_int('dock-icon-size'));
+    sizeSpin.set_valign(Gtk.Align.CENTER);
+    sizeSpin.sensitive = settings.get_boolean('dock-enabled');
+    sizeRow.add_suffix(sizeSpin);
+    dockGroup.add(sizeRow);
+
+    sizeSpin.connect('value-changed', () => {
+      settings.set_int('dock-icon-size', sizeSpin.get_value_as_int());
+    });
+
     dockSwitch.connect('notify::active', () => {
       settings.set_boolean('dock-enabled', dockSwitch.active);
       edgeSpin.sensitive = dockSwitch.active;
+      sizeSpin.sensitive = dockSwitch.active;
     });
 
     edgeSpin.connect('value-changed', () => {

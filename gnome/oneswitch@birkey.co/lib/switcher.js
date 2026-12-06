@@ -22,6 +22,30 @@ import { DESKTOP_INTERFACE_SCHEMA, COLOR_SCHEME_KEY, applyPalette } from './them
 // after a real reload (log out/in on Wayland).
 log('[OneSwitch] switcher module loaded (build with recency-ordered tab prefix, scroll reset)');
 
+// Hand an address to the browser and return at once. The synchronous
+// Gio.AppInfo.launch_default_for_uri() does I/O on the Shell's own main loop — the
+// uri is sniffed, the handler looked up, a D-Bus-activated app woken — and none of
+// that can yield, so the popup stays painted on screen and the pointer stays busy
+// until the browser has answered. Enter then reads as "still grabbed". The async
+// form is the one GIO documents for this: it returns immediately and reports errors
+// in the callback, instead of holding the loop that has to repaint the popup.
+// The elapsed time is logged because the wait used to be invisible: if a launch
+// still feels slow the journal now says whether the browser took seconds to accept
+// the address, which is not something the popup can fix from here.
+function openInBrowser(uri) {
+  const ctx = global.create_app_launch_context(0, -1);
+  const startedAt = GLib.get_monotonic_time();
+  Gio.AppInfo.launch_default_for_uri_async(uri, ctx, null, (source, res) => {
+    const ms = Math.round((GLib.get_monotonic_time() - startedAt) / 1000);
+    try {
+      Gio.AppInfo.launch_default_for_uri_finish(res);
+      log(`[OneSwitch] opened ${uri} in ${ms}ms`);
+    } catch (e) {
+      log(`[OneSwitch] could not open ${uri} after ${ms}ms: ${e && e.message}`);
+    }
+  });
+}
+
 export class SwitcherPopup {
   constructor() {
     this._grab = null;
@@ -173,8 +197,9 @@ export class SwitcherPopup {
       this._items = matchCommands(this._history, this._pathCommands, parsed.value)
         .map((e, i) => ({ id: `cmd-${i}`, kind: 'cmd', title: e.cmd, appName: '', source: e.source }));
     } else {
-      // A typed query with zero matches comes back as a single web-search row
-      // (model.js composeResults), so Enter on "nothing found" searches the web.
+      // A typed query with zero matches comes back as a single browser row
+      // (model.js composeResults): the address it spells out, or a Google search
+      // for it. Enter on "nothing found" therefore opens the browser either way.
       this._items = composeResults(this._all, this._apps, parsed.value);
     }
     this._selected = 0;
@@ -210,6 +235,8 @@ export class SwitcherPopup {
           : { icon_name: 'web-browser-symbolic', icon_size: 22 }));
       } else if (it.kind === 'web') {
         row.add_child(new St.Icon({ icon_name: 'system-search-symbolic', icon_size: 22 }));
+      } else if (it.kind === 'url') {
+        row.add_child(new St.Icon({ icon_name: 'web-browser-symbolic', icon_size: 22 }));
       } else if (it.kind === 'cmd' && it.source === 'path') {
         row.add_child(new St.Icon({ icon_name: 'application-x-executable-symbolic', icon_size: 22 }));
       }
@@ -268,13 +295,12 @@ export class SwitcherPopup {
       if (cmd) this._runCommand(cmd);
       return;
     }
-    // The no-match row: open the query in the default browser. Keyed on the row's kind
-    // rather than a mode, because the row now appears *inside* search mode.
-    if (it && it.kind === 'web') {
+    // The no-match row: leave for the browser, at the address it carries. Keyed on the
+    // row's kind rather than a mode, because the row appears *inside* search mode. Tab
+    // rows carry a `url` too, so the kinds are what tells them apart.
+    if (it && (it.kind === 'url' || it.kind === 'web')) {
       this.close();
-      Gio.AppInfo.launch_default_for_uri(
-        'https://www.google.com/search?q=' + encodeURIComponent(it.query),
-        global.create_app_launch_context(0, -1));
+      openInBrowser(it.url);
       return;
     }
     this.close();

@@ -32,6 +32,7 @@ export class Dock {
     this._monitorsChangedId = 0;
     this._showAppsClickedId = 0;
     this._overviewHiddenId = 0;
+    this._iconSizeId = 0;
     // Tracked separately from the container's allocation: translation moves the
     // actor without reallocating it, so its allocation stays the hidden one.
     this._height = 0;
@@ -39,6 +40,8 @@ export class Dock {
     this._updating = false;
     this._positioned = false;
     this._animating = false;
+    // The dash's height around its icons, measured in _updateGeometry.
+    this._chrome = 0;
     // When the pointer first left the dock, in monotonic microseconds.
     this._outsideSince = 0;
   }
@@ -80,6 +83,11 @@ export class Dock {
     this._monitorsChangedId = Main.layoutManager.connect(
       'monitors-changed', () => this._updateGeometry());
 
+    // Icon size is applied by re-running the geometry pass, which is where the dash
+    // is told how much room it has (see _updateGeometry).
+    this._iconSizeId = this._settings.connect(
+      'changed::dock-icon-size', () => this._updateGeometry());
+
     this._startWatch();
   }
 
@@ -89,6 +97,10 @@ export class Dock {
     if (this._monitorsChangedId) {
       Main.layoutManager.disconnect(this._monitorsChangedId);
       this._monitorsChangedId = 0;
+    }
+    if (this._iconSizeId) {
+      this._settings.disconnect(this._iconSizeId);
+      this._iconSizeId = 0;
     }
     if (this._showAppsClickedId) {
       this._dash.showAppsButton.disconnect(this._showAppsClickedId);
@@ -113,6 +125,7 @@ export class Dock {
     this._height = 0;
     this._positioned = false;
     this._animating = false;
+    this._chrome = 0;
   }
 
   _updateGeometry() {
@@ -134,8 +147,26 @@ export class Dock {
     this._height = height;
 
     // The shell's own mechanism for an over-full dash: it drops the icon size
-    // to the next smaller step (64 → 48 → 32 …) so everything fits.
-    this._dash.setMaxSize(monitor.width - 2 * SCREEN_MARGIN, height);
+    // to the next smaller step (64 → 48 → 32 …) so everything fits. That is also
+    // the only way to ask for a size at all — Dash has no icon-size setter. Its
+    // _adjustIconSize() picks the largest of its six steps (16, 22, 24, 32, 48, 64)
+    // that fits the width *and* the height it was granted, so the setting is
+    // expressed as a height: `requested + this._chrome`.
+    //
+    // The overhead is what the dash is tall around its icons (padding, the Show
+    // Apps button's slack) — a theme length, so it follows the scale factor, which
+    // is why it is measured and not assumed. Measured here only while the dash is
+    // still at its untouched 64, because that is the one moment the two numbers are
+    // known to describe the same layout: once a size has been requested, a reading
+    // can catch the dash between a change and the relayout that follows it, and
+    // "natural - iconSize" then measures the gap instead of the padding (64 → 81
+    // was measured that way).
+    const natural = this._dash.get_preferred_height(-1)[1];
+    if (!this._chrome && this._dash.iconSize === 64 && natural > 64)
+      this._chrome = natural - 64;
+
+    const requested = this._settings.get_int('dock-icon-size');
+    this._dash.setMaxSize(monitor.width - 2 * SCREEN_MARGIN, requested + this._chrome);
 
     this._updating = true;
     const x = monitor.x + Math.round((monitor.width - width) / 2);

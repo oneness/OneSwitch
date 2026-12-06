@@ -22,5 +22,15 @@ export function listApps(openIds) {
 
 export function launch(appInfo) {
   const ctx = global.create_app_launch_context(0, -1);
-  appInfo.launch([], ctx);
+  // Same reason as the browser row (switcher.js openInBrowser): the sync form blocks
+  // the Shell's main loop while a D-Bus-activated app is woken, so the popup would
+  // hang on screen after Enter. An empty uri list is the "just launch it" case, which
+  // is exactly what launch() did.
+  appInfo.launch_uris_async([], ctx, null, (source, res) => {
+    try {
+      source.launch_uris_finish(res);
+    } catch (e) {
+      log(`[OneSwitch] could not launch ${appInfo.get_id()}: ${e && e.message}`);
+    }
+  });
 }

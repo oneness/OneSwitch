@@ -25,9 +25,13 @@ Requires the WebExtension and native host bridge (see [Browser tabs setup](#brow
 
 Type `>` to enter command mode. Matching shell history entries appear as you type, followed by matching executables from `$PATH` (marked with a binary icon); Enter runs the selected one, Ctrl+J runs exactly what you typed. Output (stdout + stderr) is shown in the popup and copied to the clipboard. Esc kills a running command.
 
-### Web search
+### Web search and typed addresses
 
-A query that matches no window, tab or app leaves exactly one row: *Search Google for “…”*. Enter opens it in the default browser. There is no prefix to type and no second mode to remember — "nothing found" *is* the search, so the keystrokes already spent on a miss are what reach the web.
+A query that matches no window, tab or app leaves exactly one row, and Enter opens it in the default browser. What it opens depends on what you typed: something that looks like a domain goes to that domain — `github.com` visits GitHub, `whatever.ai` opens that site, `docs.rs/onesearch` opens that page — and anything else is a Google search for the phrase. Typing `https://` yourself changes nothing; the row reads *Open github.com* either way. There is no prefix to type and no second mode to remember — "nothing found" *is* the trip to the browser, so the keystrokes already spent on a miss are what reach the web.
+
+A domain is judged by shape alone — a label, a dot, a 2+ letter TLD — so `localhost:3000` and a bare IP are still searches, and a filename that ends in a country code (`main.rs`) would visit `https://main.rs` rather than search for it.
+
+The address row only appears when nothing matched, so a window or tab whose title already carries the domain still gives you that row first.
 
 ### Light & dark
 
@@ -75,7 +79,7 @@ gnome-extensions prefs oneswitch@birkey.co
 | **Control+Tab** | Toggle the switcher (previous window preselected) |
 | **Tab** / **Shift+Tab** | Move selection down / up |
 | **↓ / ↑** or **Ctrl+N / Ctrl+P** | Move selection down / up |
-| **Return** | Activate — switch to window, launch app, run command, or search the web for a query that matched nothing |
+| **Return** | Activate — switch to window, launch app, run command, or visit/search the web for a query that matched nothing |
 | **Ctrl+J** | In `>` mode — run exactly what is typed |
 | **Esc** | Dismiss (kills a running command first) |
 | Click | Activate that row |

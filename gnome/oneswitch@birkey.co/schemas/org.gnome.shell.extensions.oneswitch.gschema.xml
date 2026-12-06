@@ -18,6 +18,12 @@
       <summary>Edge height in pixels</summary>
       <description>How close the pointer must come to the bottom edge of the screen before the dock appears. Raise it if reaching the very bottom row is awkward.</description>
     </key>
+    <key name="dock-icon-size" type="i">
+      <range min="16" max="64"/>
+      <default>64</default>
+      <summary>Dock icon size in pixels</summary>
+      <description>Ceiling for the dock's icon height. GNOME Shell only has six icon sizes (16, 22, 24, 32, 48, 64) and picks the largest one that fits both this value and the width of the screen, so a value between two of them gives the smaller.</description>
+    </key>
     <key name="hide-titlebar" type="b">
       <default>false</default>
       <summary>Hide window title bars</summary>

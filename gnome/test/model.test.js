@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filterAndRank, composeResults, orderWithTabs, browserOfWindow, tabItems } from '../oneswitch@birkey.co/lib/model.js';
+import { filterAndRank, composeResults, orderWithTabs, browserOfWindow, tabItems, asAddress } from '../oneswitch@birkey.co/lib/model.js';
 import { preselectIndexWithTabs } from '../oneswitch@birkey.co/lib/recency.js';
 
 const items = [
@@ -61,28 +61,74 @@ test('apps that do not match are excluded', () => {
 });
 
 // The no-match fallback: an empty list gives Enter nothing to do, so the one row
-// left is a web search for the query that found nothing.
-test('a query that matches nothing becomes a single web-search row', () => {
+// left goes to the browser — a Google search for a phrase, the address itself for
+// something typed whole like a domain.
+test('a phrase that matches nothing becomes a single web-search row', () => {
   const r = composeResults(wins, apps, 'gnome shell docs');
   assert.equal(r.length, 1);
   assert.equal(r[0].kind, 'web');
-  assert.equal(r[0].query, 'gnome shell docs');
+  assert.equal(r[0].url, 'https://www.google.com/search?q=gnome%20shell%20docs');
   assert.equal(r[0].title, 'Search Google for “gnome shell docs”');
 });
 
 test('the web-search row carries the query trimmed', () => {
   const r = composeResults(wins, apps, '  gnome shell docs  ');
   assert.equal(r.length, 1);
-  assert.equal(r[0].query, 'gnome shell docs');
+  assert.equal(r[0].url, 'https://www.google.com/search?q=gnome%20shell%20docs');
 });
 
-test('a query that matches keeps the web-search row out of the list', () => {
+test('a query that matches keeps the browser row out of the list', () => {
   assert.deepEqual(composeResults(wins, apps, 'code').map(i => i.kind), ['window', 'app']);
 });
 
 test('an empty or whitespace-only query is never a web search', () => {
   assert.deepEqual(composeResults([], [], ''), []);
   assert.deepEqual(composeResults([], [], '   '), []);
+});
+
+// A domain typed into the entry is a destination, not a phrase: the one row left
+// visits it. Only a query with no match gets here, so a domain that matches nothing
+// — the normal case, since a domain is rarely a window's title — is one Enter away.
+test('a domain that matches nothing becomes a row that visits it', () => {
+  const r = composeResults(wins, apps, 'github.com');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].kind, 'url');
+  assert.equal(r[0].url, 'https://github.com');
+  assert.equal(r[0].title, 'Open github.com');
+});
+
+test('asAddress takes a domain, a domain with a path, and strips a scheme either way', () => {
+  assert.equal(asAddress('github.com'), 'https://github.com');
+  assert.equal(asAddress('  github.com  '), 'https://github.com');
+  assert.equal(asAddress('food.com'), 'https://food.com');
+  assert.equal(asAddress('whatever.ai'), 'https://whatever.ai');
+  assert.equal(asAddress('linkedin.com/in/kasim'), 'https://linkedin.com/in/kasim');
+  assert.equal(asAddress('news.ycombinator.com:8080/?p=2'), 'https://news.ycombinator.com:8080/?p=2');
+  assert.equal(asAddress('docs.rs/onesearch'), 'https://docs.rs/onesearch');
+  assert.equal(asAddress('GITHUB.COM'), 'https://GITHUB.COM');
+  // Typing the scheme changes nothing: it is stripped, and https is what gets opened.
+  assert.equal(asAddress('https://example.com/a?b=c#d'), 'https://example.com/a?b=c#d');
+  assert.equal(asAddress('http://example.com'), 'https://example.com');
+});
+
+test('asAddress rejects phrases, non-hosts and schemeless single labels', () => {
+  assert.equal(asAddress(''), null);
+  assert.equal(asAddress('gnome shell docs'), null);
+  assert.equal(asAddress('github com'), null);
+  assert.equal(asAddress('github'), null);
+  assert.equal(asAddress('localhost:3000'), null);
+  assert.equal(asAddress('http://localhost:3000'), null);
+  assert.equal(asAddress('192.168.1.1'), null);
+  assert.equal(asAddress('a.b'), null);
+  assert.equal(asAddress('mailto:me@example.com'), null);
+  assert.equal(asAddress('-bad-.com'), null);
+  assert.equal(asAddress('.com'), null);
+  assert.equal(asAddress('https://'), null);
+});
+
+test('a domain row is only produced when nothing matched', () => {
+  // "code" matches a window, so the domain-shaped row stays out of the list.
+  assert.deepEqual(composeResults(wins, apps, 'code').map(i => i.kind), ['window', 'app']);
 });
 
 // --- browser windows vs their tabs -----------------------------------------
